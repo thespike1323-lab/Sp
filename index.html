@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SPGame</title>
+
+<style>
+body{
+ background:#0b0b0b;
+ color:#00ff88;
+ font-family:Arial,sans-serif;
+ margin:0;
+ padding:15px;
+}
+
+h2{text-align:center;margin-bottom:10px}
+
+.card{
+ background:#121212;
+ border:2px solid #00ff88;
+ border-radius:15px;
+ padding:15px;
+ margin:12px auto;
+ max-width:420px;
+ box-shadow:0 0 10px #00ff8844;
+}
+
+.stat{
+ font-size:14px;
+ margin:4px 0;
+}
+
+button{
+ width:100%;
+ font-size:18px;
+ padding:14px;
+ margin:8px 0;
+ background:#111;
+ color:#00ff88;
+ border:2px solid #00ff88;
+ border-radius:12px;
+}
+
+button:active{
+ background:#00ff88;
+ color:#000;
+ transform:scale(0.97);
+}
+
+.progress{
+ width:100%;
+ height:22px;
+ border:2px solid #00ff88;
+ border-radius:10px;
+ overflow:hidden;
+ margin-top:10px;
+}
+
+.bar{
+ height:100%;
+ width:0%;
+ background:#00ff88;
+ transition:0.3s;
+}
+</style>
+</head>
+
+<body>
+
+<h2>SP GAME</h2>
+
+<div class="card" id="info"></div>
+<div class="card" id="menu"></div>
+<div class="card" id="content"></div>
+
+<script>
+// ===== DATA =====
+let data = JSON.parse(localStorage.getItem("spgame")) || {
+ name:"player123",
+ sp:1000,
+ mining:0,
+ lucky:0,
+ inventory:{},
+ win:0,
+ lose:0
+};
+
+// ===== SAVE =====
+function save(){
+ localStorage.setItem("spgame",JSON.stringify(data));
+ renderInfo();
+}
+
+// ===== RANK =====
+function getRank(){
+ if(data.mining>=1150)return "Legend";
+ if(data.mining>=1000)return "Master";
+ if(data.mining>=500)return "Veteran";
+ if(data.mining>=200)return "Rookie";
+ return "Newbie";
+}
+
+// ===== INFO CARD =====
+function renderInfo(){
+ document.getElementById("info").innerHTML=`
+ <div class="stat">👤 ${data.name}</div>
+ <div class="stat">💰 ${data.sp} SP</div>
+ <div class="stat">⛏ Mining: ${data.mining}</div>
+ <div class="stat">🎲 Lucky: ${data.lucky}%</div>
+ <div class="stat">🏆 Rank: ${getRank()}</div>`;
+}
+renderInfo();
+
+// ===== MENU =====
+document.getElementById("menu").innerHTML=`
+<button onclick="gambling()">🎰 Gambling</button>
+<button onclick="miner()">⛏ Miner</button>
+<button onclick="dungeon()">🏰 Dungeon</button>
+<button onclick="shop()">🛒 Shop</button>
+<button onclick="rename()">✏️ Rename</button>
+<button onclick="trade()">🔁 Trade</button>
+<button onclick="leaderboard()">🏆 Leaderboard</button>`;
+
+// ===== GAMBLING =====
+function gambling(){
+ if(data.sp<10)return alert("SP kurang");
+ data.sp-=10;
+ let chance=Math.min(data.lucky,1000)/1000;
+ if(Math.random()<chance*0.3){
+  data.sp+=100;
+  data.win++;
+  alert("🎉 777 JACKPOT!");
+ }else{
+  data.lose++;
+  alert("❌ Gagal");
+ }
+ save();
+}
+
+// ===== MINER =====
+function miner(){
+ let c=prompt("hitam / merah / biru");
+ let t=c=="hitam"?1000:c=="merah"?5000:c=="biru"?7000:0;
+ if(!t)return;
+
+ document.getElementById("content").innerHTML=`
+ <div>⛏ Mining ${c}</div>
+ <div class="progress"><div id="bar" class="bar"></div></div>`;
+
+ let p=0;
+ let i=setInterval(()=>{
+  p+=10;
+  document.getElementById("bar").style.width=p+"%";
+  if(p>=100){
+   clearInterval(i);
+   data.mining++;
+   data.sp+=5;
+   save();
+   alert("Mining selesai");
+  }
+ },t/10);
+}
+
+// ===== DUNGEON =====
+function dungeon(){
+ if(data.mining<200)return alert("Butuh 200 mining");
+ if(data.sp<150)return alert("Butuh 150 SP");
+ let winChance=Math.floor(Math.random()*60)+20;
+ if(confirm("Chance menang: "+winChance+"%")){
+  data.sp-=150;
+  setTimeout(()=>{
+   if(Math.random()*100<winChance){
+    data.sp+=500;
+    alert("🏆 Menang Dungeon");
+   }else{
+    data.sp-=200;
+    alert("💀 Kalah Dungeon");
+   }
+   save();
+  },Math.random()*4000+2000);
+ }
+}
+
+// ===== SHOP =====
+function shop(){
+ document.getElementById("content").innerHTML=`
+ <button onclick="buy(1000,10)">Potion Crystal</button>
+ <button onclick="buy(5000,50)">Potion Magma</button>
+ <button onclick="buy(10000,100)">Potion Lucky Max</button>`;
+}
+function buy(cost,l){
+ if(data.sp<cost)return alert("SP kurang");
+ data.sp-=cost;
+ data.lucky=Math.min(data.lucky+l,1000);
+ save();
+}
+
+// ===== RENAME =====
+function rename(){
+ if(data.sp<50)return alert("Butuh 50 SP");
+ let n=prompt("Nama max 9");
+ if(!n||n.length>9)return;
+ data.sp-=50;
+ data.name=n;
+ save();
+}
+
+// ===== TRADE =====
+function trade(){
+ let m=prompt("1 Buat Trade\n2 Terima Trade");
+ if(m=="1"){
+  let item=prompt("Nama item");
+  if(!data.inventory[item])return alert("Item tidak ada");
+  let sp=prompt("SP diminta");
+  let code=Math.random().toString(36).substr(2,6);
+  localStorage.setItem("trade_"+code,JSON.stringify({item,sp}));
+  data.inventory[item]--;
+  save();
+  alert("Kode: "+code);
+ }
+ if(m=="2"){
+  let code=prompt("Kode trade");
+  let t=JSON.parse(localStorage.getItem("trade_"+code));
+  if(!t)return alert("Kode salah");
+  if(data.sp<t.sp)return alert("SP kurang");
+  data.sp-=t.sp;
+  data.inventory[t.item]=(data.inventory[t.item]||0)+1;
+  localStorage.removeItem("trade_"+code);
+  save();
+  alert("Trade berhasil");
+ }
+}
+
+// ===== LEADERBOARD =====
+function leaderboard(){
+ alert(`Nama: ${data.name}
+Rank: ${getRank()}
+SP: ${data.sp}
+Menang: ${data.win}`);
+}
+</script>
+</body>
+</html>
